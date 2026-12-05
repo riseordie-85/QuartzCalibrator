@@ -30,7 +30,8 @@ your phone.
 
 Download this folder (the green **Code** button, then **Download ZIP**) and unzip it anywhere.
 
-- **Windows:** double-click **Quartz Calibrator.bat**.
+- **Windows:** double-click **Quartz Calibrator.bat**. If Windows says it protected your PC,
+  choose **More info**, then **Run anyway**.
 - **Mac:** double-click **Quartz Calibrator.command**. The first time, macOS may say it's from an
   unknown developer: right-click it, choose **Open**, then **Open** again.
 - **Linux and Steam Deck** (Desktop Mode): run **quartz-calibrator.sh**. On the Deck, right-click
@@ -39,8 +40,6 @@ Download this folder (the green **Code** button, then **Download ZIP**) and unzi
 The first start sets everything up inside the folder (Python and Calibrator's parts, about
 300 MB), and the first calibration fetches the speech model (95 MB, or 378 MB to use a graphics
 card). Nothing is installed anywhere else, and deleting the folder removes all of it.
-
-Then choose an ebook and its audiobook (or drop them on the window) and press **Calibrate**.
 
 ### What it runs on
 
@@ -58,6 +57,29 @@ python -m calibrator BOOK.epub AUDIOBOOK [--out FILE] [--cpu]
 ```
 
 The audio files are taken in the same order Quartz Lore plays them.
+
+## Making a Read-Along map
+
+1. **Start with a matching pair:** the EPUB you read in Quartz Reader and the audiobook you play
+   in Quartz Lore, of the same book and edition. An abridged audiobook, or a different edition of
+   the ebook, won't line up.
+2. **Choose the ebook.** Drop the EPUB on the **Ebook** box, or click **Choose EPUB**.
+3. **Choose the audiobook.** Drop its folder, or its one file, on the **Audiobook** box. Use the
+   same files Quartz Lore plays: M4B, M4A, MP3, AAC, OGG, Opus, FLAC, WAV, WMA or MKA.
+4. **Click Calibrate.** An 11-hour book takes about 10 minutes on a graphics card, and longer on
+   the processor. You can cancel at any time.
+5. **Check the result.** It shows how many sentences it timed and how much of the narration
+   matched the book. A low match usually means the two are different editions.
+6. **Put the map beside the book.** It's saved next to the EPUB as a `.readalong.json` named after
+   it. Copy it to your phone, into the same folder as the EPUB in Quartz Reader's library folder.
+7. **Read along.** Open the book in Quartz Reader and tap **Read-Along** beside the timeline.
+   Quartz Lore starts playing, Reader says it's following sentence by sentence, and each
+   sentence lights up as it's read.
+
+Read-Along needs Quartz Reader and Quartz Lore both installed from
+[the Quartz site](https://quartz.timcordova.com), and the audiobook in Lore's library. To jump the
+audiobook somewhere else, select a sentence while reading along and choose **Listen from here**.
+Copy-protected audiobooks, like Audible's AAX files, can't be read.
 
 ## The map
 
