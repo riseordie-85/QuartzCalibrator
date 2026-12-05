@@ -1,0 +1,4 @@
+# Calibrator's parts, all under permissive licenses:
+onnxruntime>=1.20   # MIT. Swap for onnxruntime-gpu (NVIDIA) or onnxruntime-directml (Windows) to use a graphics card.
+numpy>=2.0          # BSD
+av>=13              # BSD (PyAV); its bundled FFmpeg is LGPL, used as a separate library
