@@ -1,4 +1,4 @@
-# Calibrator
+# Quartz Calibrator
 
 Lines up an ebook with its audiobook, sentence by sentence, for Quartz Reader's Read-Along.
 
