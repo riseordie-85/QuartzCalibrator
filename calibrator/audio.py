@@ -104,3 +104,19 @@ def read_slices(path: str, ranges: list[tuple[int, int]]) -> list[np.ndarray]:
         if at >= last:
             break
     return [np.concatenate(p) if p else np.zeros(0, dtype=np.float32) for p in out]
+
+
+def quick_duration_ms(path: str) -> int:
+    """How long a file plays, from its header, without decoding it."""
+    import av
+
+    try:
+        with av.open(path) as container:
+            if container.duration:
+                return int(container.duration / 1000)
+            stream = container.streams.audio[0]
+            if stream.duration and stream.time_base:
+                return int(stream.duration * stream.time_base * 1000)
+    except Exception:
+        pass
+    return 0

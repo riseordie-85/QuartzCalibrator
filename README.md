@@ -26,7 +26,32 @@ your phone.
 5. **Remembers** what it heard in each audio file, so running a book again (say, with a
    corrected EPUB) takes seconds.
 
-## Running it
+## Getting started
+
+Download this folder (the green **Code** button, then **Download ZIP**) and unzip it anywhere.
+
+- **Windows:** double-click **Quartz Calibrator.bat**.
+- **Mac:** double-click **Quartz Calibrator.command**. The first time, macOS may say it's from an
+  unknown developer: right-click it, choose **Open**, then **Open** again.
+- **Linux and Steam Deck** (Desktop Mode): run **quartz-calibrator.sh**. On the Deck, right-click
+  it and choose **Run in Konsole**. Where there's no app window support it opens in the browser.
+
+The first start sets everything up inside the folder (Python and Calibrator's parts, about
+300 MB), and the first calibration fetches the speech model (95 MB, or 378 MB to use a graphics
+card). Nothing is installed anywhere else, and deleting the folder removes all of it.
+
+Then choose an ebook and its audiobook (or drop them on the window) and press **Calibrate**.
+
+### What it runs on
+
+- **Windows:** any graphics card through DirectML, or the processor.
+- **Mac:** Apple Silicon on macOS 14 or newer, and Intel Macs back to macOS 11.
+- **Linux and Steam Deck:** the processor.
+
+A graphics card takes minutes for a whole book; a processor longer, depending on the machine.
+Either way it's once per book, and what it heard is kept, so running a book again takes seconds.
+
+### From the command line
 
 ```
 python -m calibrator BOOK.epub AUDIOBOOK [--out FILE] [--cpu]

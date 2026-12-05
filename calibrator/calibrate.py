@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import time
 from dataclasses import dataclass
 from typing import Callable
 
-from .audio import Track, audio_files, read_slices, read_track
+from .audio import Track, audio_files, quick_duration_ms, read_slices, read_track
 from .force import align, spell
 from .epub import Book, read_book, sentences_of, words_of
 from .match import match
@@ -17,9 +18,9 @@ from .speech import FRAME_MS, Ears, Heard
 FORMAT = "quartz-readalong"
 VERSION = 1
 
-# What was heard in each audio file is kept on this computer, so running a book again (say,
+# What was heard in each audio file is kept in Calibrator's folder, so running a book again (say,
 # with a corrected EPUB) skips the listening. Keyed by the file's path, size and date.
-_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "calibrator")
+_CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".cache", "heard")
 
 
 def _cache_file(path: str) -> str:
@@ -53,9 +54,19 @@ class Result:
     sentences: int
     timed: int
     matched_share: float
+    narration_matched: float
+    """How much of what was heard found its place in the book: the measure of a good map."""
     seconds: float
     audio_seconds: float
     device: str
+
+
+class Cancelled(Exception):
+    """The person stopped it."""
+
+
+# How the work splits up, for one progress bar: listening is nearly all of it.
+STAGES = {"reading": (0.0, 0.02), "listening": (0.02, 0.90), "matching": (0.90, 0.92), "aligning": (0.92, 0.99), "saving": (0.99, 1.0)}
 
 
 def calibrate(
@@ -65,14 +76,28 @@ def calibrate(
     out_path: str | None = None,
     prefer_gpu: bool = True,
     say: Callable[[str], None] = print,
+    step: Callable[[str, float, str], None] | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> Result:
+    """[step] hears each stage's name, how far the whole job is (0 to 1), and a line about it."""
     began = time.time()
+
+    def report(stage: str, within: float, detail: str = "") -> None:
+        if cancelled():
+            raise Cancelled()
+        if step:
+            a, b = STAGES[stage]
+            step(stage, a + (b - a) * max(0.0, min(1.0, within)), detail)
+
+    report("reading", 0, "Reading the book")
     book: Book = read_book(epub_path)
     say(f"Book: {book.title or os.path.basename(epub_path)}, {len(book.chapters)} chapter files")
     files = audio_files(audio_path)
     if not files:
-        raise SystemExit("No audio files found there.")
+        raise ValueError("No audio files were found there.")
     say(f"Audiobook: {len(files)} file{'s' if len(files) != 1 else ''}")
+    lengths = [quick_duration_ms(f) for f in files]
+    total_ms = max(sum(lengths), 1)
 
     ears = Ears(model_dir, prefer_gpu=prefer_gpu)
     say(f"Listening on: {ears.device}")
@@ -91,9 +116,13 @@ def calibrate(
                 samples += p.size
                 yield p
 
-        def progress(ms, fi=fi, name=name):
-            say(f"  {name}: {ms // 60000}:{ms // 1000 % 60:02d}")
+        done_before = sum(lengths[:fi])
 
+        def progress(ms, fi=fi, name=name, done_before=done_before):
+            say(f"  {name}: {ms // 60000}:{ms // 1000 % 60:02d}")
+            report("listening", (done_before + ms) / total_ms, f"Listening to {name}")
+
+        report("listening", done_before / total_ms, f"Listening to {name}")
         cached = _remembered(path)
         if cached:
             words, duration_ms = cached
@@ -108,6 +137,7 @@ def calibrate(
             heard_where.append((fi, w.start_ms, w.end_ms))
         say(f"  {name}: {len(words)} words heard")
 
+    report("matching", 0, "Matching what was heard to the book")
     book_words = words_of(book)
     lined_up = match([w.norm for w in book_words], heard_text)
     matched = sum(1 for m in lined_up if m is not None)
@@ -143,10 +173,14 @@ def calibrate(
     if jobs:
         say(f"Aligning {sum(len(j) for j in jobs.values())} misheard stretches")
     margin = 1000
+    total_jobs = max(sum(len(j) for j in jobs.values()), 1)
+    done_jobs = 0
     for fi, file_jobs in jobs.items():
         file_jobs.sort()
         ranges = [(max(0, a - margin) * 16, (b + margin) * 16) for a, b, _ in file_jobs]
         for (a, b, idx), window, (w0, _) in zip(file_jobs, read_slices(files[fi], ranges), ranges):
+            done_jobs += 1
+            report("aligning", done_jobs / total_jobs, "Placing the words it misheard")
             if window.size < 16_000:
                 continue
             probs = ears.log_probs(window)
@@ -184,14 +218,21 @@ def calibrate(
                 times[k] = (fi, int(at - whole_ms(fi, 0)))
     matched_flags = [m is not None or i in forced for i, m in enumerate(lined_up)]
 
-    # Sentences, each timed by its first word; kept when enough of its words were really heard.
-    word_starts = {}
+    # Sentences, each timed by its first word.
+    report("saving", 0, "Saving the map")
+    word_starts: dict[int, list[int]] = {}
+    word_index: dict[int, list[int]] = {}
     for i, w in enumerate(book_words):
-        word_starts.setdefault(w.chapter, []).append((w.start, i))
+        word_starts.setdefault(w.chapter, []).append(w.start)
+        word_index.setdefault(w.chapter, []).append(i)
     rows = []
     sentences = sentences_of(book)
     for s in sentences:
-        inside = [i for start, i in word_starts.get(s.chapter, []) if s.start <= start < s.end]
+        starts = word_starts.get(s.chapter, [])
+        lo, hi = bisect.bisect_left(starts, s.start), bisect.bisect_left(starts, s.end)
+        inside = word_index.get(s.chapter, [])[lo:hi]
+        if not inside:
+            continue
         timed = [i for i in inside if times[i] is not None]
         if not timed:
             continue
@@ -222,5 +263,7 @@ def calibrate(
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     seconds = time.time() - began
     audio_seconds = sum(t.duration_ms for t in tracks) / 1000
+    report("saving", 1, "Done")
     say(f"Wrote {out_path}: {len(rows)} sentences timed, in {seconds:.0f} s for {audio_seconds / 60:.0f} min of audio")
-    return Result(out_path, len(sentences), len(rows), matched / max(len(book_words), 1), seconds, audio_seconds, ears.device)
+    return Result(out_path, len(sentences), len(rows), matched / max(len(book_words), 1),
+                  matched / max(len(heard_text), 1), seconds, audio_seconds, ears.device)

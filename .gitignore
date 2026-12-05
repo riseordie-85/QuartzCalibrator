@@ -9,3 +9,7 @@ models/*/*.onnx
 *.m4b
 *.m4a
 *.readalong.json
+
+.tools/
+.cache/
+*.part

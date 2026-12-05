@@ -1,4 +1,11 @@
-# Calibrator's parts, all under permissive licenses:
-onnxruntime>=1.20   # MIT. Swap for onnxruntime-gpu (NVIDIA) or onnxruntime-directml (Windows) to use a graphics card.
-numpy>=2.0          # BSD
-av>=13              # BSD (PyAV); its bundled FFmpeg is LGPL, used as a separate library
+# Quartz Calibrator's parts, all under permissive licenses. The launchers install these into
+# this folder, picking the newest version each machine can run.
+numpy>=1.26                 # BSD
+av>=12                      # BSD (PyAV); its bundled FFmpeg is LGPL, used as a separate library
+pywebview>=5.0              # BSD: the app window
+# ONNX Runtime (MIT) runs the speech model. On Windows, the DirectML build uses any graphics card.
+onnxruntime-directml>=1.20 ; sys_platform == "win32"
+onnxruntime>=1.17 ; sys_platform == "darwin" and platform_machine == "arm64"
+# Newer versions dropped Intel Macs.
+onnxruntime>=1.17,<1.24 ; sys_platform == "darwin" and platform_machine == "x86_64"
+onnxruntime>=1.17 ; sys_platform == "linux"

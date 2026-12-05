@@ -43,8 +43,19 @@ class Ears:
     """The speech model, loaded once for the whole book."""
 
     def __init__(self, model_dir: str, prefer_gpu: bool = True, threads: int | None = None) -> None:
+        self.model_dir = model_dir
+        self.threads = threads
+        self._load(prefer_gpu)
+        vocab = json.load(open(os.path.join(model_dir, "vocab.json"), encoding="utf-8"))
+        self.vocab = vocab
+        self.labels = {i: t for t, i in vocab.items()}
+        self.blank = vocab.get("<pad>", 0)
+        self.space = vocab.get("|", 4)
+
+    def _load(self, prefer_gpu: bool) -> None:
         import onnxruntime as ort
 
+        model_dir, threads = self.model_dir, self.threads
         providers = _providers(prefer_gpu)
         self.on_gpu = providers[0] != "CPUExecutionProvider"
         # The smaller, faster quantized model suits processors; graphics cards want the full one.
@@ -55,25 +66,35 @@ class Ears:
         options = ort.SessionOptions()
         if threads:
             options.intra_op_num_threads = threads
-        self.session = ort.InferenceSession(path, options, providers=providers)
+        try:
+            self.session = ort.InferenceSession(path, options, providers=providers)
+        except Exception:
+            if not self.on_gpu:
+                raise
+            return self._load(prefer_gpu=False)
         self.input = self.session.get_inputs()[0].name
-        vocab = json.load(open(os.path.join(model_dir, "vocab.json"), encoding="utf-8"))
-        self.vocab = vocab
-        self.labels = {i: t for t, i in vocab.items()}
-        self.blank = vocab.get("<pad>", 0)
-        self.space = vocab.get("|", 4)
-        self.device = providers[0].replace("ExecutionProvider", "")
+        self.device = {"CUDA": "NVIDIA graphics card", "Dml": "graphics card", "CoreML": "Apple chip", "CPU": "processor"}.get(
+            providers[0].replace("ExecutionProvider", ""), providers[0])
+
+    def _run(self, window: np.ndarray) -> np.ndarray:
+        x = (window - window.mean()) / np.sqrt(window.var() + 1e-7)
+        feed = {self.input: x.astype(np.float32)[None, :]}
+        try:
+            return self.session.run(None, feed)[0][0]
+        except Exception:
+            if not self.on_gpu:
+                raise
+            # Some graphics cards can't run every part of the model: the processor always can.
+            self._load(prefer_gpu=False)
+            return self.session.run(None, feed)[0][0]
 
     def _frames(self, window: np.ndarray) -> np.ndarray:
         """The model's best letter for every 20 ms of [window]."""
-        x = (window - window.mean()) / np.sqrt(window.var() + 1e-7)
-        logits = self.session.run(None, {self.input: x.astype(np.float32)[None, :]})[0][0]
-        return logits.argmax(axis=-1)
+        return self._run(window).argmax(axis=-1)
 
     def log_probs(self, window: np.ndarray) -> np.ndarray:
         """How likely each letter is, for every 20 ms of [window], as log probabilities."""
-        x = (window - window.mean()) / np.sqrt(window.var() + 1e-7)
-        logits = self.session.run(None, {self.input: x.astype(np.float32)[None, :]})[0][0].astype(np.float64)
+        logits = self._run(window).astype(np.float64)
         top = logits.max(axis=-1, keepdims=True)
         return logits - top - np.log(np.exp(logits - top).sum(axis=-1, keepdims=True))
 

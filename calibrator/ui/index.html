@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quartz Calibrator</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><b>Quartz</b> Calibrator</div>
+    <nav class="tools">
+      <button class="tool on" title="Read-Along maps for Quartz Reader and Quartz Lore">
+        <span id="read-along-icon"></span>Read-Along
+      </button>
+    </nav>
+    <div class="device" id="device" hidden><i></i><span></span></div>
+  </header>
+
+  <main>
+    <section class="title">
+      <h1><b>Read-Along</b> Maps</h1>
+      <p>Line up an ebook with its audiobook, so Quartz Reader can follow Quartz Lore sentence by sentence.</p>
+    </section>
+
+    <div class="row">
+      <section class="widget drop" id="ebook">
+        <div class="head"><span class="num">1</span><h2>Ebook</h2><button class="pill small change" data-choose="ebook" hidden>Change</button></div>
+        <div class="slot"></div>
+      </section>
+      <section class="widget drop" id="audio">
+        <div class="head"><span class="num">2</span><h2>Audiobook</h2><button class="pill small change" data-choose="audio_folder" hidden>Change</button></div>
+        <div class="slot"></div>
+      </section>
+    </div>
+
+    <section class="widget go" id="go">
+      <div class="head"><span class="num">3</span><h2>Calibrate</h2></div>
+      <div class="slot"></div>
+    </section>
+
+    <div class="foot" id="foot">Everything stays on this computer. Nothing is uploaded.</div>
+  </main>
+
+  <template id="ebook-empty">
+    <div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h13.4a.6.6 0 0 1 .6.6v13.114"/><path d="M6 17h14M6 21h14"/><path d="M6 21a2 2 0 1 1 0-4"/><path d="M9 7h6"/></svg>
+      <div class="hint">Drop an EPUB here</div>
+      <div class="buttons"><button class="pill dark" data-choose="ebook">Choose EPUB</button></div>
+    </div>
+  </template>
+
+  <template id="audio-empty">
+    <div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5V13a8 8 0 1 1 16 0v.5"/><path d="M2 20v-1.62a2 2 0 0 1 1.5-1.94l2-.5A2 2 0 0 1 8 17.88v2.24a2 2 0 0 1-2.5 1.94l-2-.5A2 2 0 0 1 2 20Z"/><path d="M22 20v-1.62a2 2 0 0 0-1.5-1.94l-2-.5A2 2 0 0 0 16 17.88v2.24a2 2 0 0 0 2.5 1.94l2-.5A2 2 0 0 0 22 20Z"/></svg>
+      <div class="hint">Drop the audiobook's folder or file here</div>
+      <div class="buttons">
+        <button class="pill dark" data-choose="audio_folder">Choose folder</button>
+        <button class="pill" data-choose="audio_file">Choose file</button>
+      </div>
+    </div>
+  </template>
+
+  <script>window.CALIBRATOR_KEY = "{{KEY}}";</script>
+  <script src="/app.js"></script>
+</body>
+</html>
